@@ -84,6 +84,15 @@ PALETTE = {
 }
 
 theme = "dark" if st.session_state.get("dark_mode", True) else "light"
+
+
+def native_theme():
+    """Theme Streamlit itself is drawing with (from config.toml or the browser)."""
+    try:
+        t = st.context.theme.type
+        return t if t in ("light", "dark") else "light"
+    except Exception:
+        return "light"   # older Streamlit: assume the light base that config.toml ships
 P = PALETTE[theme]
 
 st.session_state["_theme"] = theme
@@ -411,6 +420,10 @@ div[data-testid="stAlert"] p{ color:var(--text); }
 .pipe .bar{ flex:0 0 34px; height:2px; border-radius:2px; background:var(--border); }
 @keyframes pulse{ 0%,100%{ box-shadow:0 0 0 0 var(--accent-2); } 55%{ box-shadow:0 0 0 7px transparent; } }
 
+/* ---------- Accent colours (independent of config.toml) ---------- */
+[data-testid="stCheckbox"] label[data-selected="true"] > div:first-of-type{ background:var(--accent) !important; }
+[role="tablist"] div:empty{ background:var(--accent) !important; }
+
 /* ---------- Toast ---------- */
 [data-testid="stToast"], [data-testid="stToastContainer"] > div{
     background:var(--surface) !important; border:1px solid var(--border) !important;
@@ -434,11 +447,19 @@ __DF__
 </style>
 """
 
-STYLE = STYLE.replace("__DF__", (
-    'div[data-testid="stDataFrame"]{ filter:invert(.93) hue-rotate(180deg); } '
-    '[data-testid="stCode"] pre code, .stCodeBlock pre code{ filter:invert(.92) hue-rotate(180deg); }'
-    if theme == "dark" else ""
-))
+_native = native_theme()
+if _native != theme:
+    # Streamlit draws tables and code in its own theme: flip them to match ours.
+    _fix = (
+        'div[data-testid="stDataFrame"]{ filter:invert(.93) hue-rotate(180deg); } '
+        '[data-testid="stCode"] pre code, .stCodeBlock pre code{ filter:invert(.92) hue-rotate(180deg); }'
+    )
+elif theme == "dark":
+    # Same theme, but Streamlit's dark table is a warm black: tint it toward our purple.
+    _fix = 'div[data-testid="stDataFrame"]{ filter:hue-rotate(215deg) saturate(1.4); }'
+else:
+    _fix = ""
+STYLE = STYLE.replace("__DF__", _fix)
 STYLE = STYLE.replace("__VARS__", " ".join(f"--{k}:{v};" for k, v in P.items()))
 st.markdown(STYLE, unsafe_allow_html=True)
 
@@ -555,7 +576,8 @@ def render_response(sql, result, error, explanation, key, note=None, defer_expla
             st.warning("No matching records found.")
         else:
             st.caption(
-                f"{len(result):,} rows  ·  {len(result.columns)} columns"
+                f"{len(result):,} {'row' if len(result) == 1 else 'rows'}  ·  "
+                f"{len(result.columns)} {'column' if len(result.columns) == 1 else 'columns'}"
                 + (f"  ·  {note}" if note else "")
             )
             st.dataframe(result, use_container_width=True)
