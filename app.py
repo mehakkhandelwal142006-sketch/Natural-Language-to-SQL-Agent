@@ -585,6 +585,24 @@ def render_response(sql, result, error, explanation, key, note=None, defer_expla
     return slot
 
 
+BUSY_MARKERS = ("503", "unavailable", "429", "resource_exhausted", "overloaded", "high demand")
+
+
+def is_busy_error(err):
+    """True when Gemini is overloaded or rate limited (temporary, worth another model)."""
+    text = str(err).lower()
+    return any(marker in text for marker in BUSY_MARKERS)
+
+
+def friendly_error(err):
+    if is_busy_error(err):
+        return (
+            "Gemini is under heavy demand right now, so the request did not finish. "
+            "Wait a few seconds and ask again, or choose another model in the sidebar."
+        )
+    return f"Failed to generate SQL: {err}"
+
+
 STAGES = ["Write SQL", "Run query"]
 
 
@@ -616,17 +634,28 @@ def run_pipeline(question, model, api_key, db, key):
     ph.markdown(stepper(0), unsafe_allow_html=True)
 
     t0 = time.perf_counter()
-    try:
-        sql = generate_sql(
-            question=question, model_name=model, api_key=api_key, db_path=db
-        )
-    except Exception as e:
+    # The chosen model first. If Gemini says it is busy, try up to two others.
+    candidates = [model] + [m for m in AVAILABLE_MODELS if m != model][:2]
+    used_model, last_err, generated = model, None, False
+    for candidate in candidates:
+        try:
+            sql = generate_sql(
+                question=question, model_name=candidate, api_key=api_key, db_path=db
+            )
+            used_model, generated = candidate, True
+            break
+        except Exception as e:
+            last_err = e
+            if not is_busy_error(e):
+                break
+
+    if not generated:
         ph.markdown(stepper(0, "error"), unsafe_allow_html=True)
         time.sleep(0.4)
         ph.empty()
         msg = {
             "role": "assistant", "sql": None, "result": None,
-            "error": f"Failed to generate SQL: {e}", "explanation": "", "note": None,
+            "error": friendly_error(last_err), "explanation": "", "note": None,
         }
         render_response(None, None, msg["error"], "", key)
         return msg
@@ -650,6 +679,8 @@ def run_pipeline(question, model, api_key, db, key):
     ph.empty()
 
     note = f"SQL written in {t_sql:.1f} s"
+    if used_model != model:
+        note += f". {model} was busy, so {used_model} answered"
     slot = render_response(
         sql, result, error, None, key, note=note, defer_explanation=True
     )
@@ -660,10 +691,13 @@ def run_pipeline(question, model, api_key, db, key):
         slot.caption("Writing the explanation…")
         try:
             explanation = explain_sql(
-                sql_query=sql, model_name=model, api_key=api_key
+                sql_query=sql, model_name=used_model, api_key=api_key
             )
-        except Exception:
-            explanation = "Explanation could not be generated."
+        except Exception as e:
+            explanation = (
+                "Gemini was too busy to write the explanation. The SQL and results above are unaffected."
+                if is_busy_error(e) else "Explanation could not be generated."
+            )
     slot.write(explanation)
 
     return {
