@@ -42,33 +42,40 @@ st.set_page_config(
 )
 
 import base64
+import math
 
 # ===========================================================
 # Theme (light / dark)
 # ===========================================================
 
 PALETTE = {
+    # Dusk: aubergine ink, orchid + sea-glass accents
     "dark": {
-        "bg": "#0B1020", "surface": "#111729", "surface-2": "#161D33",
-        "border": "#252E48", "text": "#E6E9F2", "muted": "#8A94B2",
-        "accent": "#818CF8", "accent-2": "#22D3EE",
-        "ok": "#34D399", "warn": "#FBBF24",
-        "h1-from": "#FFFFFF", "h1-to": "#B7BEFF", "chip-text": "#C7CCE6",
-        "glow-1": "rgba(129,140,248,.18)", "glow-2": "rgba(34,211,238,.10)",
-        "on-accent": "#0B1020", "hover": "rgba(129,140,248,.10)",
-        "pill-bg": "rgba(129,140,248,.12)", "pill-border": "rgba(129,140,248,.30)",
-        "shadow": "none",
+        "bg": "#150F33", "surface": "#1E1747", "surface-2": "#271F59",
+        "border": "#3A3178", "text": "#EFEBFF", "muted": "#A59DCF",
+        "accent": "#B79BFF", "accent-2": "#4FE3C8",
+        "ok": "#4FE3C8", "warn": "#FFC46B",
+        "h1-from": "#EFEBFF", "h1-to": "#EFEBFF", "chip-text": "#D8D0FF",
+        "glow-1": "rgba(183,155,255,.16)", "glow-2": "rgba(79,227,200,.09)",
+        "on-accent": "#1A1240", "hover": "rgba(183,155,255,.12)",
+        "pill-bg": "rgba(183,155,255,.12)", "pill-border": "rgba(183,155,255,.32)",
+        "shadow": "0 12px 40px rgba(5,2,25,.35)",
+        "orb-1": "rgba(139,92,246,.34)", "orb-2": "rgba(79,227,200,.13)",
+        "dot": "rgba(183,155,255,.10)",
     },
+    # Linen sky: pale periwinkle paper, indigo + teal accents
     "light": {
-        "bg": "#F5F6FB", "surface": "#FFFFFF", "surface-2": "#EEF0F8",
-        "border": "#E0E4F0", "text": "#161B2E", "muted": "#5D6685",
-        "accent": "#4F46E5", "accent-2": "#0891B2",
-        "ok": "#059669", "warn": "#D97706",
-        "h1-from": "#161B2E", "h1-to": "#4F46E5", "chip-text": "#3B4468",
-        "glow-1": "rgba(79,70,229,.10)", "glow-2": "rgba(8,145,178,.08)",
-        "on-accent": "#FFFFFF", "hover": "rgba(79,70,229,.07)",
-        "pill-bg": "rgba(79,70,229,.08)", "pill-border": "rgba(79,70,229,.25)",
-        "shadow": "0 1px 2px rgba(20,27,60,.06), 0 10px 28px rgba(20,27,60,.06)",
+        "bg": "#EEF0FF", "surface": "#FFFFFF", "surface-2": "#F3F2FF",
+        "border": "#DAD8F5", "text": "#1A1540", "muted": "#5F5A8C",
+        "accent": "#5A3FD8", "accent-2": "#0E9F94",
+        "ok": "#0E9F94", "warn": "#C77700",
+        "h1-from": "#1A1540", "h1-to": "#1A1540", "chip-text": "#3A3470",
+        "glow-1": "rgba(90,63,216,.10)", "glow-2": "rgba(14,159,148,.08)",
+        "on-accent": "#FFFFFF", "hover": "rgba(90,63,216,.07)",
+        "pill-bg": "rgba(90,63,216,.08)", "pill-border": "rgba(90,63,216,.25)",
+        "shadow": "0 1px 2px rgba(40,30,110,.06), 0 14px 36px rgba(40,30,110,.08)",
+        "orb-1": "rgba(124,92,255,.22)", "orb-2": "rgba(14,159,148,.14)",
+        "dot": "rgba(90,63,216,.12)",
     },
 }
 
@@ -79,35 +86,50 @@ st.session_state["_theme"] = theme
 
 
 def hero_art(p):
-    """Original illustration: question -> SQL -> result table."""
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240" fill="none">
-<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-<stop offset="0" stop-color="{p['accent']}"/><stop offset="1" stop-color="{p['accent-2']}"/>
-</linearGradient></defs>
-<rect x="1" y="1" width="358" height="238" rx="20" fill="{p['surface-2']}" stroke="{p['border']}"/>
-<rect x="22" y="22" width="190" height="46" rx="14" fill="url(#g)"/>
-<rect x="38" y="36" width="122" height="7" rx="3.5" fill="{p['on-accent']}" opacity=".95"/>
-<rect x="38" y="50" width="82" height="7" rx="3.5" fill="{p['on-accent']}" opacity=".6"/>
-<ellipse cx="304" cy="32" rx="26" ry="9" fill="url(#g)"/>
-<path d="M278 32 v24 c0 5 12 9 26 9 s26-4 26-9 v-24" fill="url(#g)" opacity=".35"/>
-<path d="M278 44 c0 5 12 9 26 9 s26-4 26-9" stroke="url(#g)" stroke-width="1.5" opacity=".8"/>
-<path d="M117 68 C117 92 132 116 152 116" stroke="url(#g)" stroke-width="2" stroke-dasharray="4 5" stroke-linecap="round"/>
-<circle cx="152" cy="116" r="4.5" fill="{p['accent-2']}"/>
-<rect x="152" y="86" width="186" height="64" rx="12" fill="{p['surface']}" stroke="{p['border']}"/>
-<rect x="168" y="100" width="34" height="7" rx="3.5" fill="{p['accent']}"/>
-<rect x="208" y="100" width="64" height="7" rx="3.5" fill="{p['muted']}" opacity=".45"/>
-<rect x="168" y="116" width="26" height="7" rx="3.5" fill="{p['accent']}"/>
-<rect x="200" y="116" width="50" height="7" rx="3.5" fill="{p['accent-2']}"/>
-<rect x="168" y="132" width="40" height="7" rx="3.5" fill="{p['accent']}"/>
-<rect x="214" y="132" width="72" height="7" rx="3.5" fill="{p['muted']}" opacity=".45"/>
-<rect x="22" y="164" width="316" height="56" rx="12" fill="{p['surface']}" stroke="{p['border']}"/>
-<rect x="32" y="172" width="296" height="11" rx="5.5" fill="url(#g)" opacity=".9"/>
-<rect x="32" y="190" width="70" height="6" rx="3" fill="{p['muted']}" opacity=".45"/>
-<rect x="130" y="190" width="90" height="6" rx="3" fill="{p['muted']}" opacity=".45"/>
-<rect x="250" y="190" width="60" height="6" rx="3" fill="{p['muted']}" opacity=".45"/>
-<rect x="32" y="204" width="90" height="6" rx="3" fill="{p['muted']}" opacity=".3"/>
-<rect x="130" y="204" width="60" height="6" rx="3" fill="{p['muted']}" opacity=".3"/>
-<rect x="250" y="204" width="76" height="6" rx="3" fill="{p['muted']}" opacity=".3"/>
+    """Abstract artwork built from the subject: table rows bent along a curve,
+    with a query path threading through them."""
+    W, H = 520, 440
+    lens = [210, 150, 260, 190, 120, 240, 170, 220, 140, 250, 180, 130, 230, 160]
+    parts, ends = [], []
+    for i, L in enumerate(lens):
+        y = 30 + i * 28
+        x = 78 + 58 * math.sin(i * 0.5) + i * 6
+        fill = "url(#gA)" if i % 3 else "url(#gB)"
+        op = 0.38 + 0.58 * abs(math.sin(i * 0.9))
+        parts.append(
+            f'<rect class="b" style="animation-delay:{i * 0.05:.2f}s" x="{x:.1f}" y="{y}" '
+            f'width="{L}" height="14" rx="7" fill="{fill}" opacity="{op:.2f}"/>'
+        )
+        parts.append(f'<circle cx="{x - 15:.1f}" cy="{y + 7}" r="3.5" fill="{p["accent-2"]}" opacity=".85"/>')
+        ends.append((x + L, y + 7))
+
+    # smooth query path through every third bar end
+    pts = ends[0::3] + [ends[-1]]
+    d = f"M {pts[0][0]:.1f} {pts[0][1]:.1f}"
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        mx = (x0 + x1) / 2
+        d += f" C {mx + 70:.1f} {y0:.1f}, {mx - 70:.1f} {y1:.1f}, {x1:.1f} {y1:.1f}"
+    nodes = "".join(
+        f'<circle cx="{x:.1f}" cy="{y:.1f}" r="9" fill="{p["bg"]}" stroke="{p["accent-2"]}" stroke-width="2"/>'
+        f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3.5" fill="{p["accent-2"]}"/>'
+        for x, y in pts
+    )
+    rings = "".join(
+        f'<circle cx="430" cy="70" r="{r}" stroke="{p["border"]}" stroke-width="1.2" fill="none" opacity="{o}"/>'
+        for r, o in ((50, .9), (95, .7), (140, .5), (185, .3))
+    )
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" fill="none">
+<defs>
+<linearGradient id="gA" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{p['accent']}"/><stop offset="1" stop-color="{p['accent-2']}"/></linearGradient>
+<linearGradient id="gB" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{p['accent-2']}"/><stop offset="1" stop-color="{p['accent']}"/></linearGradient>
+</defs>
+<style>.b{{transform-box:fill-box;transform-origin:left center;animation:grow .9s cubic-bezier(.2,.7,.2,1) both}}
+@keyframes grow{{from{{transform:scaleX(0);opacity:0}}}}
+@media (prefers-reduced-motion:reduce){{.b{{animation:none}}}}</style>
+{rings}
+{''.join(parts)}
+<path d="{d}" stroke="{p['text']}" stroke-opacity=".55" stroke-width="1.6" stroke-dasharray="3 6" stroke-linecap="round"/>
+{nodes}
 </svg>"""
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
 
@@ -118,12 +140,12 @@ def hero_art(p):
 
 STYLE = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
 :root{ __VARS__ }
 
 html, body, [class*="css"], .stApp{
-    font-family:'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-family:'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 .stApp{ background: var(--bg); color: var(--text); }
 
@@ -169,52 +191,76 @@ section[data-testid="stSidebar"] .block-container{ padding-top:1.5rem; }
     color:var(--muted); margin:1.3rem 0 .45rem 0; font-weight:600;
 }
 
+/* ---------- Background: soft orbs + dot grid ---------- */
+.stApp::before{
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background:
+        radial-gradient(640px 440px at 88% -6%, var(--orb-1), transparent 70%),
+        radial-gradient(560px 400px at -6% 98%, var(--orb-2), transparent 70%),
+        radial-gradient(circle, var(--dot) 1px, transparent 1.5px) 0 0 / 26px 26px;
+}
+[data-testid="stMain"]{ position:relative; z-index:1; }
+section[data-testid="stSidebar"]{ z-index:2; }
+[data-testid="stToolbar"], [data-testid="stDeployButton"]{ display:none !important; }
+
 /* ---------- Hero ---------- */
 .hero{
-    display:flex; align-items:center; justify-content:space-between; gap:2rem;
-    padding:2rem 2.2rem;
-    border-radius:20px;
-    border:1px solid var(--border);
-    box-shadow: var(--shadow);
+    display:grid; grid-template-columns: minmax(0,1.05fr) minmax(0,.95fr);
+    align-items:center; gap:1.5rem;
+    padding:2.4rem 2.6rem; border-radius:28px;
+    border:1px solid var(--border); box-shadow: var(--shadow);
     background:
-        radial-gradient(900px 260px at 0% 0%, var(--glow-1), transparent 60%),
-        radial-gradient(700px 240px at 100% 100%, var(--glow-2), transparent 60%),
+        radial-gradient(760px 300px at 0% 0%, var(--glow-1), transparent 62%),
+        radial-gradient(620px 260px at 100% 100%, var(--glow-2), transparent 62%),
         var(--surface);
-    margin-bottom:1.1rem;
+    margin-bottom:1rem; overflow:hidden;
 }
-.hero-text{ flex:1; min-width:0; }
-.hero-art{ flex:0 0 300px; }
-.hero-art img{ width:100%; display:block; border-radius:20px; box-shadow: var(--shadow); }
-@media (max-width: 860px){ .hero-art{ display:none; } }
-
-.eyebrow{
-    font-size:.72rem; letter-spacing:.16em; text-transform:uppercase;
-    color:var(--accent); font-weight:600; margin-bottom:.55rem;
-}
+.hero-text{ min-width:0; }
 .hero h1{
-    margin:0; padding:0; font-size:2.1rem; font-weight:700; letter-spacing:-.02em;
-    background:linear-gradient(90deg,var(--h1-from),var(--h1-to));
-    -webkit-background-clip:text; background-clip:text; color:transparent;
+    margin:0; padding:0; font-family:'Fraunces', Georgia, serif;
+    font-weight:600; font-size:2.9rem; line-height:1.04; letter-spacing:-.025em;
+    color:var(--text);
 }
-.hero p.tagline{ color:var(--muted); margin:.5rem 0 1rem 0; font-size:1rem; max-width:560px; }
+.hero .h-sql{
+    margin:.9rem 0 0 0; font-family:'JetBrains Mono', monospace; font-weight:500;
+    font-size:1.05rem; color:var(--accent-2);
+}
+.hero .h-sql::after{ content:"▌"; margin-left:.3rem; opacity:.6; }
+.hero p.tagline{ color:var(--muted); margin:1.1rem 0 1.3rem 0; font-size:1rem; line-height:1.6; max-width:30rem; }
+.hero-art img{ width:100%; display:block; }
+@media (max-width: 900px){ .hero{ grid-template-columns:1fr; } .hero-art{ display:none; } .hero h1{ font-size:2.2rem; } }
 
 .pill{
-    display:inline-block; padding:.22rem .7rem; margin:0 .4rem .3rem 0;
-    border-radius:999px; font-size:.74rem; font-weight:500;
-    color:var(--text); background:var(--pill-bg);
-    border:1px solid var(--pill-border);
+    display:inline-block; padding:.22rem .75rem; margin:0 .4rem .35rem 0;
+    border-radius:999px; font-size:.76rem; font-weight:600;
+    color:var(--text); background:var(--pill-bg); border:1px solid var(--pill-border);
 }
 
-/* ---------- Status cards ---------- */
-.stat{
-    border:1px solid var(--border); border-radius:14px;
-    background:var(--surface); padding:.8rem 1rem; box-shadow: var(--shadow);
+/* ---------- Status strip ---------- */
+.status{
+    display:grid; grid-template-columns:repeat(3,1fr);
+    border:1px solid var(--border); border-radius:18px; background:var(--surface);
+    box-shadow: var(--shadow); overflow:hidden;
 }
-.stat-label{ font-size:.68rem; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
-.stat-value{ font-size:.95rem; font-weight:600; color:var(--text); margin-top:.15rem; word-break:break-word; }
-.dot{ display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:.45rem; }
+.status > div{ padding:.85rem 1.2rem; border-left:1px solid var(--border); min-width:0; }
+.status > div:first-child{ border-left:none; }
+.stat-label{ font-size:.78rem; color:var(--muted); }
+.stat-value{ font-size:.98rem; font-weight:600; color:var(--text); margin-top:.1rem; word-break:break-word; }
+.dot{ display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:.5rem; }
 .dot.ok{ background:var(--ok); box-shadow:0 0 8px var(--ok); }
 .dot.warn{ background:var(--warn); box-shadow:0 0 8px var(--warn); }
+@media (max-width: 700px){ .status{ grid-template-columns:1fr; } .status > div{ border-left:none; border-top:1px solid var(--border); } .status > div:first-child{ border-top:none; } }
+
+/* suggestion buttons: left aligned with an accent edge */
+[class*="st-key-suggest_"] button{
+    justify-content:flex-start !important; text-align:left !important;
+    border-left:3px solid var(--accent) !important; border-radius:12px !important;
+    font-weight:500;
+}
+[class*="st-key-suggest_"] button > div, [class*="st-key-suggest_"] button [data-testid="stMarkdownContainer"]{
+    width:100%; justify-content:flex-start !important; text-align:left !important;
+}
+[class*="st-key-suggest_"] button p{ text-align:left !important; width:100%; }
 
 /* ---------- Tabs ---------- */
 .stTabs [data-baseweb="tab-list"]{ gap:.4rem; border-bottom:1px solid var(--border); }
@@ -226,7 +272,7 @@ section[data-testid="stSidebar"] .block-container{ padding-top:1.5rem; }
 .stTabs [data-baseweb="tab-highlight"]{ background:var(--accent); height:2px; }
 
 /* ---------- Section titles ---------- */
-.section-title{ font-size:1.05rem; font-weight:600; color:var(--text); margin:.4rem 0 .15rem 0; }
+.section-title{ font-family:'Fraunces', Georgia, serif; font-size:1.35rem; font-weight:600; color:var(--text); margin:.4rem 0 .15rem 0; }
 .section-sub{ font-size:.85rem; color:var(--muted); margin-bottom:.8rem; }
 
 /* ---------- Metrics ---------- */
@@ -261,7 +307,7 @@ div[data-testid="stMetric"]{
 /* ---------- Chat ---------- */
 div[data-testid="stChatMessage"]{
     background:var(--surface); border:1px solid var(--border);
-    border-radius:16px; padding:1rem 1.2rem; margin-bottom:.9rem;
+    border-radius:20px; padding:1rem 1.2rem; margin-bottom:.9rem;
     box-shadow: var(--shadow);
 }
 div[data-testid="stChatInput"]{ border-radius:14px; border:1px solid var(--border); }
@@ -358,7 +404,8 @@ __DF__
 """
 
 STYLE = STYLE.replace("__DF__", (
-    'div[data-testid="stDataFrame"]{ filter:invert(.93) hue-rotate(180deg); }'
+    'div[data-testid="stDataFrame"]{ filter:invert(.93) hue-rotate(180deg); } '
+    '[data-testid="stCode"] pre code, .stCodeBlock pre code{ filter:invert(.92) hue-rotate(180deg); }'
     if theme == "dark" else ""
 ))
 STYLE = STYLE.replace("__VARS__", " ".join(f"--{k}:{v};" for k, v in P.items()))
@@ -609,44 +656,30 @@ except Exception as e:
 # Hero + status
 # ===========================================================
 
+dot, label = ("ok", "Connected") if api_key else ("warn", "API key needed")
 st.markdown(
     "".join([
         '<div class="hero">',
         '<div class="hero-text">',
-        '<div class="eyebrow">AI · Natural language to SQL</div>',
-        f"<h1>{esc(APP_NAME)}</h1>",
-        f'<p class="tagline">{esc(APP_DESCRIPTION)}</p>',
+        "<h1>Ask your data in plain English.</h1>",
+        '<div class="h-sql">SELECT answer FROM your_data;</div>',
+        '<p class="tagline">Type a question, check the SQL that Gemini writes, '
+        "then explore the rows it returns. No SQL knowledge needed.</p>",
         '<span class="pill">Google Gemini</span>',
         '<span class="pill">LangChain</span>',
         '<span class="pill">SQLite</span>',
         '<span class="pill">Streamlit</span>',
         "</div>",
-        f'<div class="hero-art"><img src="{hero_art(P)}" alt="Question to SQL to results"/></div>',
+        f'<div class="hero-art"><img src="{hero_art(P)}" alt="Abstract table rows connected by a query path"/></div>',
+        "</div>",
+        '<div class="status">',
+        f'<div><div class="stat-label">Database</div><div class="stat-value">{esc(current_db_name)}</div></div>',
+        f'<div><div class="stat-label">Model</div><div class="stat-value">{esc(selected_model)}</div></div>',
+        f'<div><div class="stat-label">Gemini</div><div class="stat-value"><span class="dot {dot}"></span>{label}</div></div>',
         "</div>",
     ]),
     unsafe_allow_html=True,
 )
-
-s1, s2, s3 = st.columns(3)
-with s1:
-    st.markdown(
-        f'<div class="stat"><div class="stat-label">Database</div>'
-        f'<div class="stat-value">{esc(current_db_name)}</div></div>',
-        unsafe_allow_html=True,
-    )
-with s2:
-    st.markdown(
-        f'<div class="stat"><div class="stat-label">Model</div>'
-        f'<div class="stat-value">{esc(selected_model)}</div></div>',
-        unsafe_allow_html=True,
-    )
-with s3:
-    dot, label = ("ok", "Connected") if api_key else ("warn", "API key required")
-    st.markdown(
-        f'<div class="stat"><div class="stat-label">Gemini</div>'
-        f'<div class="stat-value"><span class="dot {dot}"></span>{label}</div></div>',
-        unsafe_allow_html=True,
-    )
 
 st.write("")
 
@@ -672,7 +705,7 @@ tab_ask, tab_explorer, tab_history = st.tabs(
 with tab_ask:
     if len(st.session_state.messages) == 0 and not question:
         st.markdown(
-            '<div class="section-title">Ask your data anything</div>'
+            '<div class="section-title">Start with a question</div>'
             f'<div class="section-sub">{esc(WELCOME_MESSAGE)}</div>',
             unsafe_allow_html=True,
         )
