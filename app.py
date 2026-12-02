@@ -6,9 +6,13 @@ Elegant Streamlit UI  (backend logic unchanged)
 """
 
 import html
+import random
+import time
 from datetime import datetime
 
+import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 from config import (
     APP_NAME,
@@ -394,6 +398,38 @@ div[data-testid="stAlert"] p{ color:var(--text); }
 [role="option"]{ background:transparent !important; color:var(--text) !important; }
 [role="option"]:hover, [role="option"][aria-selected="true"]{ background:var(--hover) !important; }
 
+/* ---------- Live pipeline stepper ---------- */
+.pipe{ display:flex; align-items:center; gap:.7rem; padding:.55rem .15rem; flex-wrap:wrap; }
+.step{ display:flex; align-items:center; gap:.5rem; font-size:.92rem; font-weight:500; color:var(--muted); }
+.step .bullet{ width:11px; height:11px; border-radius:50%; border:2px solid var(--border); }
+.step.active{ color:var(--text); }
+.step.active .bullet{ border-color:var(--accent-2); background:var(--accent-2); animation:pulse 1.1s ease-in-out infinite; }
+.step.done{ color:var(--text); }
+.step.done .bullet{ background:var(--ok); border-color:var(--ok); }
+.step.err{ color:var(--warn); }
+.step.err .bullet{ background:var(--warn); border-color:var(--warn); }
+.pipe .bar{ flex:0 0 34px; height:2px; border-radius:2px; background:var(--border); }
+@keyframes pulse{ 0%,100%{ box-shadow:0 0 0 0 var(--accent-2); } 55%{ box-shadow:0 0 0 7px transparent; } }
+
+/* ---------- Toast ---------- */
+[data-testid="stToast"], [data-testid="stToastContainer"] > div{
+    background:var(--surface) !important; border:1px solid var(--border) !important;
+    border-radius:14px !important; box-shadow:var(--shadow) !important;
+}
+[data-testid="stToast"] *, [data-testid="stToastContainer"] *{ color:var(--text) !important; }
+
+/* ---------- Hover lift + highlight button ---------- */
+.stButton > button:hover, .stDownloadButton > button:hover{ transform:translateY(-2px); box-shadow:var(--shadow); }
+[class*="st-key-surprise"] button{
+    background:linear-gradient(135deg,var(--accent),var(--accent-2)) !important;
+    color:var(--on-accent) !important; border:none !important; font-weight:700 !important;
+}
+[class*="st-key-surprise"] button:hover{ filter:brightness(1.08); }
+@media (prefers-reduced-motion:reduce){
+    .stButton > button:hover, .stDownloadButton > button:hover{ transform:none; }
+    .step.active .bullet{ animation:none; }
+}
+
 __DF__
 </style>
 """
@@ -461,17 +497,57 @@ def is_read_only(sql):
     return cleaned.startswith(("select", "with"))
 
 
+def chart_columns(df):
+    """Pick (category, number) columns when a result is worth charting."""
+    if df is None or df.empty or not (2 <= len(df) <= 60):
+        return None
+    nums = [
+        c for c in df.columns
+        if pd.api.types.is_numeric_dtype(df[c]) and str(c).lower() not in ("id",)
+        and not str(c).lower().endswith("_id")
+    ]
+    cats = [c for c in df.columns if not pd.api.types.is_numeric_dtype(df[c])]
+    if not nums or not cats:
+        return None
+    return cats[0], nums[0]
+
+
+def draw_chart(df, x, y, key):
+    try:
+        import plotly.express as px
+
+        fig = px.bar(
+            df, x=x, y=y, color=y,
+            color_continuous_scale=[P["accent"], P["accent-2"]],
+        )
+        fig.update_traces(marker_line_width=0)
+        fig.update_layout(
+            coloraxis_showscale=False,
+            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+            font=dict(color=P["text"], family="Manrope, sans-serif"),
+            margin=dict(l=0, r=0, t=10, b=0), height=340,
+            xaxis=dict(title=None, gridcolor=P["border"], linecolor=P["border"]),
+            yaxis=dict(title=None, gridcolor=P["border"], linecolor=P["border"]),
+            hoverlabel=dict(bgcolor=P["surface"], font_color=P["text"], bordercolor=P["border"]),
+        )
+        st.plotly_chart(fig, use_container_width=True, key=f"chart_{key}", config={"displayModeBar": False})
+    except ImportError:
+        st.bar_chart(df.set_index(x)[y], color=P["accent"])
+
+
 def render_response(sql, result, error, explanation, key):
-    """Results / SQL / Explanation tabs for one assistant answer."""
+    """Results / Chart / SQL / Explanation tabs for one assistant answer."""
     if error:
         st.error(error)
 
     if sql is None:
         return
 
-    tab_results, tab_sql, tab_explain = st.tabs(["Results", "SQL", "Explanation"])
+    chart = chart_columns(result)
+    labels = ["Results"] + (["Chart"] if chart else []) + ["SQL", "Explanation"]
+    tabs = dict(zip(labels, st.tabs(labels)))
 
-    with tab_results:
+    with tabs["Results"]:
         if result is None:
             st.info("The query was not executed.")
         elif result.empty:
@@ -488,61 +564,233 @@ def render_response(sql, result, error, explanation, key):
                 key=f"dl_{key}",
             )
 
-    with tab_sql:
+    if chart:
+        with tabs["Chart"]:
+            st.caption(f"{chart[1]} by {chart[0]}. Hover a bar for the exact value.")
+            draw_chart(result, chart[0], chart[1], key)
+
+    with tabs["SQL"]:
         st.code(sql, language="sql")
 
-    with tab_explain:
+    with tabs["Explanation"]:
         st.write(explanation or "No explanation available.")
+
+
+STAGES = ["Write SQL", "Run query", "Explain"]
+
+
+def stepper(active, state="run"):
+    """Progress indicator that follows the real pipeline stages."""
+    parts = []
+    for i, name in enumerate(STAGES):
+        if state == "error" and i == active:
+            cls = "err"
+        elif state == "done" or i < active:
+            cls = "done"
+        elif i == active:
+            cls = "active"
+        else:
+            cls = ""
+        parts.append(f'<div class="step {cls}"><span class="bullet"></span>{name}</div>')
+    return '<div class="pipe">' + '<span class="bar"></span>'.join(parts) + "</div>"
 
 
 def run_pipeline(question, model, api_key, db):
     """Generate SQL, execute it and explain it. Returns a message dict."""
     sql, result, error, explanation = None, None, None, ""
+    failed_stage = None
+    ph = st.empty()
+    ph.markdown(stepper(0), unsafe_allow_html=True)
 
-    with st.status("Generating SQL with Gemini…", expanded=False) as status:
-        try:
-            sql = generate_sql(
-                question=question,
-                model_name=model,
-                api_key=api_key,
-                db_path=db,
-            )
-        except Exception as e:
-            status.update(label="Could not generate SQL", state="error")
-            return {
-                "role": "assistant", "sql": None, "result": None,
-                "error": f"Failed to generate SQL: {e}", "explanation": "",
-            }
-
-        if not is_read_only(sql):
-            error = (
-                "Only read-only queries (SELECT) are executed. "
-                "Please rephrase your request as a question about the data."
-            )
-        else:
-            status.update(label="Running query…")
-            try:
-                result = execute_query(sql, db_path=db)
-            except Exception as e:
-                error = f"Database execution failed: {e}"
-
-        status.update(label="Explaining query…")
-        try:
-            explanation = explain_sql(
-                sql_query=sql, model_name=model, api_key=api_key
-            )
-        except Exception:
-            explanation = "Explanation could not be generated."
-
-        status.update(
-            label="Done" if not error else "Finished with an error",
-            state="complete" if not error else "error",
+    try:
+        sql = generate_sql(
+            question=question, model_name=model, api_key=api_key, db_path=db
         )
+    except Exception as e:
+        ph.markdown(stepper(0, "error"), unsafe_allow_html=True)
+        return {
+            "role": "assistant", "sql": None, "result": None,
+            "error": f"Failed to generate SQL: {e}", "explanation": "",
+        }
+
+    ph.markdown(stepper(1), unsafe_allow_html=True)
+    if not is_read_only(sql):
+        failed_stage = 1
+        error = (
+            "Only read-only queries (SELECT) are executed. "
+            "Please rephrase your request as a question about the data."
+        )
+    else:
+        try:
+            result = execute_query(sql, db_path=db)
+        except Exception as e:
+            failed_stage = 1
+            error = f"Database execution failed: {e}"
+
+    ph.markdown(stepper(2), unsafe_allow_html=True)
+    try:
+        explanation = explain_sql(sql_query=sql, model_name=model, api_key=api_key)
+    except Exception:
+        explanation = "Explanation could not be generated."
+
+    if error:
+        ph.markdown(stepper(failed_stage, "error"), unsafe_allow_html=True)
+    else:
+        ph.markdown(stepper(2, "done"), unsafe_allow_html=True)
+    time.sleep(0.6)
+    ph.empty()
 
     return {
         "role": "assistant", "sql": sql, "result": result,
         "error": error, "explanation": explanation,
     }
+
+
+def hero_html(p):
+    css_vars = " ".join(f"--{k}:{v};" for k, v in p.items())
+    return HERO_TMPL.replace("__VARS__", css_vars)
+
+
+HERO_TMPL = r'''<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+:root{__VARS__}
+*{box-sizing:border-box}
+html,body{margin:0;background:transparent;font-family:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--text)}
+.hero{position:relative;height:500px;margin:4px 2px;border-radius:28px;border:1px solid var(--border);overflow:hidden;
+  display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);align-items:center;gap:1.5rem;padding:0 2.2rem;
+  background:radial-gradient(760px 300px at 0% 0%,var(--glow-1),transparent 62%),radial-gradient(620px 260px at 100% 100%,var(--glow-2),transparent 62%),var(--surface)}
+.bars{position:absolute;right:-30px;top:18px;width:520px;height:470px;pointer-events:none;opacity:.95}
+.rings{position:absolute;right:-110px;top:-150px;width:460px;height:460px;pointer-events:none}
+.bar{position:absolute;height:14px;border-radius:7px;transform-origin:left center;
+  animation:grow .9s cubic-bezier(.2,.7,.2,1) both;transition:translate .35s ease-out}
+.dotn{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--accent-2);opacity:.85;transition:translate .35s ease-out}
+@keyframes grow{from{transform:scaleX(0);opacity:0}}
+.left{position:relative;z-index:2}
+h1{font-family:'Fraunces',Georgia,serif;font-weight:600;font-size:3.1rem;line-height:1.05;letter-spacing:-.025em;margin:0}
+.tag{color:var(--muted);margin:1rem 0 1.3rem;font-size:1rem;line-height:1.6;max-width:28rem}
+.pill{display:inline-block;padding:.22rem .75rem;margin:0 .4rem .35rem 0;border-radius:999px;font-size:.76rem;font-weight:600;
+  color:var(--text);background:var(--pill-bg);border:1px solid var(--pill-border)}
+.demo{position:relative;z-index:2;background:color-mix(in srgb,var(--surface) 74%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  border:1px solid var(--border);border-radius:20px;padding:.9rem 1rem 1rem;box-shadow:var(--shadow)}
+.seg{display:flex;gap:.35rem;margin-bottom:.8rem;flex-wrap:wrap}
+.seg button{font:inherit;font-size:.78rem;font-weight:600;padding:.3rem .75rem;border-radius:999px;border:1px solid var(--border);
+  background:transparent;color:var(--muted);cursor:pointer;transition:all .15s ease}
+.seg button:hover{border-color:var(--accent);color:var(--text);transform:translateY(-1px)}
+.seg button.on{background:var(--pill-bg);border-color:var(--pill-border);color:var(--text)}
+.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.q{font-size:1rem;font-weight:600;min-height:1.55rem;margin-bottom:.7rem}
+.sql{font-family:'JetBrains Mono',monospace;font-size:.78rem;line-height:1.55;white-space:pre;overflow:hidden;
+  background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:.7rem .85rem;min-height:96px;color:var(--chip-text)}
+.sql b{color:var(--accent);font-weight:600}
+.typing::after{content:"\258C";margin-left:2px;color:var(--accent-2)}
+.tbl{min-height:150px}
+table{width:100%;border-collapse:collapse;margin-top:.65rem;font-size:.76rem}
+th{text-align:left;color:var(--muted);font-weight:600;padding:.25rem .4rem;border-bottom:1px solid var(--border)}
+td{padding:.28rem .4rem;border-bottom:1px solid var(--border)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.row{opacity:0;animation:rowin .35s ease forwards}
+@keyframes rowin{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.note{margin-top:.4rem;font-size:.72rem;color:var(--muted);display:flex;justify-content:space-between;gap:1rem}
+@media (max-width:820px){.hero{grid-template-columns:1fr;padding:1.6rem}.demo,.bars{display:none}h1{font-size:2.3rem}}
+@media (prefers-reduced-motion:reduce){.bar,tr.row{animation:none;opacity:1}.bar,.dotn{transition:none}}
+</style></head>
+<body>
+<div class="hero" id="hero">
+  <svg class="rings" viewBox="0 0 460 460" fill="none" aria-hidden="true"><circle cx="230" cy="230" r="70" stroke="var(--border)" stroke-width="1.4"/><circle cx="230" cy="230" r="120" stroke="var(--border)" stroke-width="1.3" opacity=".8"/><circle cx="230" cy="230" r="170" stroke="var(--border)" stroke-width="1.2" opacity=".6"/><circle cx="230" cy="230" r="220" stroke="var(--border)" stroke-width="1.1" opacity=".4"/></svg>
+  <div class="bars" id="bars" aria-hidden="true"></div>
+  <div class="left">
+    <h1>SQL Query Generator</h1>
+    <p class="tag">Describe what you want to know in everyday language. Gemini turns it into SQL, runs it on your data and explains each step.</p>
+    <span class="pill">Google Gemini</span><span class="pill">LangChain</span><span class="pill">SQLite</span><span class="pill">Streamlit</span>
+  </div>
+  <div class="demo" aria-label="Sample run">
+    <div class="seg" id="seg"></div>
+    <div class="q" id="q"></div>
+    <div class="sql" id="sql"></div>
+    <div class="tbl" id="tbl"></div>
+    <div class="note"><span id="stat">&nbsp;</span><span>Sample run on made-up data</span></div>
+  </div>
+</div>
+<script>
+const EX=[
+ {label:"Top earners", q:"Who are the 5 highest paid employees?",
+  sql:"SELECT name, department, salary\nFROM employees\nORDER BY salary DESC\nLIMIT 5;",
+  cols:[["name",0],["department",0],["salary",1]],
+  rows:[["Aarav Mehta","Engineering",185000],["Isha Kapoor","Finance",172000],["Rohan Das","Engineering",168500],["Meera Nair","Sales",154000],["Kabir Shah","Operations",149000]]},
+ {label:"By department", q:"How many employees are in each department?",
+  sql:"SELECT department, COUNT(*) AS headcount\nFROM employees\nGROUP BY department\nORDER BY headcount DESC;",
+  cols:[["department",0],["headcount",1]],
+  rows:[["Engineering",42],["Sales",28],["Operations",19],["Finance",11]]},
+ {label:"Latest orders", q:"Show the three latest orders with their totals",
+  sql:"SELECT order_id, order_date, total_amount\nFROM orders\nORDER BY order_date DESC\nLIMIT 3;",
+  cols:[["order_id",0],["order_date",0],["total_amount",1]],
+  rows:[["1048","2026-11-28",12400],["1047","2026-11-27",8950],["1046","2026-11-27",23100]]}
+];
+const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const hl=s=>esc(s).replace(/\b(SELECT|FROM|WHERE|GROUP BY|ORDER BY|DESC|ASC|LIMIT|COUNT|AS|JOIN|ON)\b/g,'<b>$1</b>');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---- abstract bars with mouse parallax ---- */
+const lens=[210,150,260,190,120,240,170,220,140,250,180,130,230,160];
+const bars=$('bars'), items=[];
+lens.forEach((L,i)=>{
+  const y=30+i*28, x=78+58*Math.sin(i*.5)+i*6, op=.38+.58*Math.abs(Math.sin(i*.9));
+  const b=document.createElement('div'); b.className='bar';
+  b.style.cssText=`left:${x}px;top:${y}px;width:${L}px;opacity:${op};animation-delay:${i*.05}s;background:linear-gradient(90deg,${i%3?'var(--accent),var(--accent-2)':'var(--accent-2),var(--accent)'})`;
+  const d=document.createElement('div'); d.className='dotn'; d.style.cssText=`left:${x-17}px;top:${y+3.5}px`;
+  bars.appendChild(b); bars.appendChild(d); items.push([b,6+(i%5)*3],[d,6+(i%5)*3]);
+});
+if(!reduce){
+  $('hero').addEventListener('mousemove',e=>{
+    const r=e.currentTarget.getBoundingClientRect();
+    const mx=(e.clientX-r.left)/r.width-.5, my=(e.clientY-r.top)/r.height-.5;
+    items.forEach(([el,k])=>{el.style.translate=`${(mx*k*-2.2).toFixed(1)}px ${(my*k*-1.2).toFixed(1)}px`;});
+  });
+  $('hero').addEventListener('mouseleave',()=>items.forEach(([el])=>{el.style.translate='0 0';}));
+}
+
+/* ---- live sample demo ---- */
+const seg=$('seg'), qEl=$('q'), sqlEl=$('sql'), tbl=$('tbl'), stat=$('stat');
+let token=0, auto=true;
+EX.forEach((ex,i)=>{
+  const b=document.createElement('button'); b.type='button'; b.textContent=ex.label;
+  b.onclick=()=>{auto=false; play(i);};
+  seg.appendChild(b);
+});
+function setOn(i){[...seg.children].forEach((b,k)=>b.classList.toggle('on',k===i));}
+function fmt(v,isNum){return isNum?Number(v).toLocaleString('en-IN'):esc(v);}
+function tableHead(ex){return '<table><thead><tr>'+ex.cols.map(c=>`<th class="${c[1]?'num':''}">${esc(c[0])}</th>`).join('')+'</tr></thead><tbody id="tb"></tbody></table>';}
+function rowHtml(ex,r,k,instant){
+  return `<tr class="row" style="animation-delay:${instant?0:0}s">`+r.map((v,j)=>`<td class="${ex.cols[j][1]?'num':''}">${fmt(v,ex.cols[j][1])}</td>`).join('')+'</tr>';
+}
+async function play(i){
+  const my=++token, ex=EX[i]; setOn(i);
+  qEl.textContent=''; sqlEl.innerHTML=''; tbl.innerHTML=''; stat.innerHTML='&nbsp;';
+  qEl.classList.remove('typing'); sqlEl.classList.remove('typing');
+  if(reduce){
+    qEl.textContent=ex.q; sqlEl.innerHTML=hl(ex.sql); tbl.innerHTML=tableHead(ex);
+    $('tb').innerHTML=ex.rows.map((r,k)=>rowHtml(ex,r,k,true)).join(''); stat.textContent=ex.rows.length+' rows'; return;
+  }
+  qEl.classList.add('typing');
+  for(let c=1;c<=ex.q.length;c++){ if(my!==token) return; qEl.textContent=ex.q.slice(0,c); await sleep(26); }
+  qEl.classList.remove('typing'); await sleep(320);
+  sqlEl.classList.add('typing');
+  for(let c=1;c<=ex.sql.length;c++){ if(my!==token) return; sqlEl.innerHTML=hl(ex.sql.slice(0,c)); await sleep(13); }
+  sqlEl.classList.remove('typing'); await sleep(300);
+  if(my!==token) return;
+  tbl.innerHTML=tableHead(ex); const tb=$('tb');
+  for(const r of ex.rows){ if(my!==token) return; tb.insertAdjacentHTML('beforeend',rowHtml(ex,r)); await sleep(120); }
+  stat.textContent=ex.rows.length+' rows returned';
+  await sleep(4200);
+  if(my===token && auto) play((i+1)%EX.length);
+}
+play(0);
+</script></body></html>
+'''
 
 
 # ===========================================================
@@ -652,20 +900,10 @@ except Exception as e:
 # ===========================================================
 
 dot, label = ("ok", "Connected") if api_key else ("warn", "API key needed")
+components.html(hero_html(P), height=520, scrolling=False)
+
 st.markdown(
     "".join([
-        '<div class="hero">',
-        '<div class="hero-text">',
-        "<h1>SQL Query Generator</h1>",
-        '<p class="tagline">Describe what you want to know in everyday language. '
-        "Gemini turns it into SQL, runs it on your data and explains each step.</p>",
-        '<span class="pill">Google Gemini</span>',
-        '<span class="pill">LangChain</span>',
-        '<span class="pill">SQLite</span>',
-        '<span class="pill">Streamlit</span>',
-        "</div>",
-        f'<div class="hero-art"><img src="{hero_art(P)}" alt="Abstract table rows connected by a query path"/></div>',
-        "</div>",
         '<div class="status">',
         f'<div><div class="stat-label">Database</div><div class="stat-value">{esc(current_db_name)}</div></div>',
         f'<div><div class="stat-label">Model</div><div class="stat-value">{esc(selected_model)}</div></div>',
@@ -726,6 +964,9 @@ with tab_ask:
                             st.session_state.pending_question = text
                             st.rerun()
                 st.markdown("</div>", unsafe_allow_html=True)
+                if st.button("Surprise me", key="surprise_btn"):
+                    st.session_state.pending_question = random.choice(suggestions)
+                    st.rerun()
 
     # ---- Conversation history ----
     for idx, message in enumerate(st.session_state.messages):
@@ -764,6 +1005,9 @@ with tab_ask:
                 )
 
             st.session_state.messages.append(response)
+            if response["sql"] and not response["error"]:
+                rows_n = 0 if response["result"] is None else len(response["result"])
+                st.toast(f"Query ready: {rows_n:,} rows", icon=":material/check_circle:")
             if response["sql"]:
                 st.session_state.query_history.append(
                     {
