@@ -535,14 +535,15 @@ def draw_chart(df, x, y, key):
         st.bar_chart(df.set_index(x)[y], color=P["accent"])
 
 
-def render_response(sql, result, error, explanation, key):
+def render_response(sql, result, error, explanation, key, note=None, defer_explanation=False):
     """Results / Chart / SQL / Explanation tabs for one assistant answer."""
     if error:
         st.error(error)
 
     if sql is None:
-        return
+        return None
 
+    slot = None
     chart = chart_columns(result)
     labels = ["Results"] + (["Chart"] if chart else []) + ["SQL", "Explanation"]
     tabs = dict(zip(labels, st.tabs(labels)))
@@ -553,7 +554,10 @@ def render_response(sql, result, error, explanation, key):
         elif result.empty:
             st.warning("No matching records found.")
         else:
-            st.caption(f"{len(result):,} rows  ·  {len(result.columns)} columns")
+            st.caption(
+                f"{len(result):,} rows  ·  {len(result.columns)} columns"
+                + (f"  ·  {note}" if note else "")
+            )
             st.dataframe(result, use_container_width=True)
             csv = result.to_csv(index=False).encode("utf-8")
             st.download_button(
@@ -573,10 +577,15 @@ def render_response(sql, result, error, explanation, key):
         st.code(sql, language="sql")
 
     with tabs["Explanation"]:
-        st.write(explanation or "No explanation available.")
+        if defer_explanation:
+            slot = st.empty()
+        else:
+            st.write(explanation or "No explanation available.")
+
+    return slot
 
 
-STAGES = ["Write SQL", "Run query", "Explain"]
+STAGES = ["Write SQL", "Run query"]
 
 
 def stepper(active, state="run"):
@@ -595,27 +604,37 @@ def stepper(active, state="run"):
     return '<div class="pipe">' + '<span class="bar"></span>'.join(parts) + "</div>"
 
 
-def run_pipeline(question, model, api_key, db):
-    """Generate SQL, execute it and explain it. Returns a message dict."""
-    sql, result, error, explanation = None, None, None, ""
-    failed_stage = None
+def run_pipeline(question, model, api_key, db, key):
+    """Write SQL and run it, show the answer straight away, then explain it.
+
+    The explanation is a second Gemini call, so it fills in after the results
+    are already on screen instead of making people wait for both calls.
+    """
+    sql, result, error = None, None, None
+    blocked = False
     ph = st.empty()
     ph.markdown(stepper(0), unsafe_allow_html=True)
 
+    t0 = time.perf_counter()
     try:
         sql = generate_sql(
             question=question, model_name=model, api_key=api_key, db_path=db
         )
     except Exception as e:
         ph.markdown(stepper(0, "error"), unsafe_allow_html=True)
-        return {
+        time.sleep(0.4)
+        ph.empty()
+        msg = {
             "role": "assistant", "sql": None, "result": None,
-            "error": f"Failed to generate SQL: {e}", "explanation": "",
+            "error": f"Failed to generate SQL: {e}", "explanation": "", "note": None,
         }
+        render_response(None, None, msg["error"], "", key)
+        return msg
+    t_sql = time.perf_counter() - t0
 
     ph.markdown(stepper(1), unsafe_allow_html=True)
     if not is_read_only(sql):
-        failed_stage = 1
+        blocked = True
         error = (
             "Only read-only queries (SELECT) are executed. "
             "Please rephrase your request as a question about the data."
@@ -624,25 +643,32 @@ def run_pipeline(question, model, api_key, db):
         try:
             result = execute_query(sql, db_path=db)
         except Exception as e:
-            failed_stage = 1
             error = f"Database execution failed: {e}"
 
-    ph.markdown(stepper(2), unsafe_allow_html=True)
-    try:
-        explanation = explain_sql(sql_query=sql, model_name=model, api_key=api_key)
-    except Exception:
-        explanation = "Explanation could not be generated."
-
-    if error:
-        ph.markdown(stepper(failed_stage, "error"), unsafe_allow_html=True)
-    else:
-        ph.markdown(stepper(2, "done"), unsafe_allow_html=True)
-    time.sleep(0.6)
+    ph.markdown(stepper(1, "error" if error else "done"), unsafe_allow_html=True)
+    time.sleep(0.35)
     ph.empty()
+
+    note = f"SQL written in {t_sql:.1f} s"
+    slot = render_response(
+        sql, result, error, None, key, note=note, defer_explanation=True
+    )
+
+    if blocked:
+        explanation = "The query was not run, so there is nothing to explain."
+    else:
+        slot.caption("Writing the explanation…")
+        try:
+            explanation = explain_sql(
+                sql_query=sql, model_name=model, api_key=api_key
+            )
+        except Exception:
+            explanation = "Explanation could not be generated."
+    slot.write(explanation)
 
     return {
         "role": "assistant", "sql": sql, "result": result,
-        "error": error, "explanation": explanation,
+        "error": error, "explanation": explanation, "note": note,
     }
 
 
@@ -981,6 +1007,7 @@ with tab_ask:
                     message.get("error"),
                     message.get("explanation"),
                     key=f"hist_{idx}",
+                    note=message.get("note"),
                 )
 
     # ---- New question ----
@@ -994,13 +1021,8 @@ with tab_ask:
 
             with st.chat_message("assistant"):
                 response = run_pipeline(
-                    question, selected_model, api_key, st.session_state.active_db
-                )
-                render_response(
-                    response["sql"],
-                    response["result"],
-                    response["error"],
-                    response["explanation"],
+                    question, selected_model, api_key,
+                    st.session_state.active_db,
                     key=f"new_{len(st.session_state.messages)}",
                 )
 
