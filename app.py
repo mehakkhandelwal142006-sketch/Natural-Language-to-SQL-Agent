@@ -217,18 +217,13 @@ section[data-testid="stSidebar"]{ z-index:2; }
 }
 .hero-text{ min-width:0; }
 .hero h1{
-    margin:0; padding:0; font-family:'Fraunces', Georgia, serif;
-    font-weight:600; font-size:2.9rem; line-height:1.04; letter-spacing:-.025em;
+    margin:0 !important; padding:0 !important; font-family:'Fraunces', Georgia, serif;
+    font-weight:600; font-size:3.3rem; line-height:1.05; letter-spacing:-.025em;
     color:var(--text);
 }
-.hero .h-sql{
-    margin:.9rem 0 0 0; font-family:'JetBrains Mono', monospace; font-weight:500;
-    font-size:1.05rem; color:var(--accent-2);
-}
-.hero .h-sql::after{ content:"▌"; margin-left:.3rem; opacity:.6; }
-.hero p.tagline{ color:var(--muted); margin:1.1rem 0 1.3rem 0; font-size:1rem; line-height:1.6; max-width:30rem; }
+.hero p.tagline{ color:var(--muted); margin:1rem 0 1.4rem 0 !important; font-size:1rem; line-height:1.6; max-width:30rem; }
 .hero-art img{ width:100%; display:block; }
-@media (max-width: 900px){ .hero{ grid-template-columns:1fr; } .hero-art{ display:none; } .hero h1{ font-size:2.2rem; } }
+@media (max-width: 900px){ .hero{ grid-template-columns:1fr; } .hero-art{ display:none; } .hero h1{ font-size:2.4rem; } }
 
 .pill{
     display:inline-block; padding:.22rem .75rem; margin:0 .4rem .35rem 0;
@@ -661,10 +656,9 @@ st.markdown(
     "".join([
         '<div class="hero">',
         '<div class="hero-text">',
-        "<h1>Ask your data in plain English.</h1>",
-        '<div class="h-sql">SELECT answer FROM your_data;</div>',
-        '<p class="tagline">Type a question, check the SQL that Gemini writes, '
-        "then explore the rows it returns. No SQL knowledge needed.</p>",
+        "<h1>SQL Query Generator</h1>",
+        '<p class="tagline">Describe what you want to know in everyday language. '
+        "Gemini turns it into SQL, runs it on your data and explains each step.</p>",
         '<span class="pill">Google Gemini</span>',
         '<span class="pill">LangChain</span>',
         '<span class="pill">SQLite</span>',
