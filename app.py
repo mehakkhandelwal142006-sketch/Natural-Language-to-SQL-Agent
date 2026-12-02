@@ -41,6 +41,77 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+import base64
+
+# ===========================================================
+# Theme (light / dark)
+# ===========================================================
+
+PALETTE = {
+    "dark": {
+        "bg": "#0B1020", "surface": "#111729", "surface-2": "#161D33",
+        "border": "#252E48", "text": "#E6E9F2", "muted": "#8A94B2",
+        "accent": "#818CF8", "accent-2": "#22D3EE",
+        "ok": "#34D399", "warn": "#FBBF24",
+        "h1-from": "#FFFFFF", "h1-to": "#B7BEFF", "chip-text": "#C7CCE6",
+        "glow-1": "rgba(129,140,248,.18)", "glow-2": "rgba(34,211,238,.10)",
+        "on-accent": "#0B1020", "hover": "rgba(129,140,248,.10)",
+        "pill-bg": "rgba(129,140,248,.12)", "pill-border": "rgba(129,140,248,.30)",
+        "shadow": "none",
+    },
+    "light": {
+        "bg": "#F5F6FB", "surface": "#FFFFFF", "surface-2": "#EEF0F8",
+        "border": "#E0E4F0", "text": "#161B2E", "muted": "#5D6685",
+        "accent": "#4F46E5", "accent-2": "#0891B2",
+        "ok": "#059669", "warn": "#D97706",
+        "h1-from": "#161B2E", "h1-to": "#4F46E5", "chip-text": "#3B4468",
+        "glow-1": "rgba(79,70,229,.10)", "glow-2": "rgba(8,145,178,.08)",
+        "on-accent": "#FFFFFF", "hover": "rgba(79,70,229,.07)",
+        "pill-bg": "rgba(79,70,229,.08)", "pill-border": "rgba(79,70,229,.25)",
+        "shadow": "0 1px 2px rgba(20,27,60,.06), 0 10px 28px rgba(20,27,60,.06)",
+    },
+}
+
+theme = "dark" if st.session_state.get("dark_mode", True) else "light"
+P = PALETTE[theme]
+
+st.session_state["_theme"] = theme
+
+
+def hero_art(p):
+    """Original illustration: question -> SQL -> result table."""
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240" fill="none">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="{p['accent']}"/><stop offset="1" stop-color="{p['accent-2']}"/>
+</linearGradient></defs>
+<rect x="1" y="1" width="358" height="238" rx="20" fill="{p['surface-2']}" stroke="{p['border']}"/>
+<rect x="22" y="22" width="190" height="46" rx="14" fill="url(#g)"/>
+<rect x="38" y="36" width="122" height="7" rx="3.5" fill="{p['on-accent']}" opacity=".95"/>
+<rect x="38" y="50" width="82" height="7" rx="3.5" fill="{p['on-accent']}" opacity=".6"/>
+<ellipse cx="304" cy="32" rx="26" ry="9" fill="url(#g)"/>
+<path d="M278 32 v24 c0 5 12 9 26 9 s26-4 26-9 v-24" fill="url(#g)" opacity=".35"/>
+<path d="M278 44 c0 5 12 9 26 9 s26-4 26-9" stroke="url(#g)" stroke-width="1.5" opacity=".8"/>
+<path d="M117 68 C117 92 132 116 152 116" stroke="url(#g)" stroke-width="2" stroke-dasharray="4 5" stroke-linecap="round"/>
+<circle cx="152" cy="116" r="4.5" fill="{p['accent-2']}"/>
+<rect x="152" y="86" width="186" height="64" rx="12" fill="{p['surface']}" stroke="{p['border']}"/>
+<rect x="168" y="100" width="34" height="7" rx="3.5" fill="{p['accent']}"/>
+<rect x="208" y="100" width="64" height="7" rx="3.5" fill="{p['muted']}" opacity=".45"/>
+<rect x="168" y="116" width="26" height="7" rx="3.5" fill="{p['accent']}"/>
+<rect x="200" y="116" width="50" height="7" rx="3.5" fill="{p['accent-2']}"/>
+<rect x="168" y="132" width="40" height="7" rx="3.5" fill="{p['accent']}"/>
+<rect x="214" y="132" width="72" height="7" rx="3.5" fill="{p['muted']}" opacity=".45"/>
+<rect x="22" y="164" width="316" height="56" rx="12" fill="{p['surface']}" stroke="{p['border']}"/>
+<rect x="32" y="172" width="296" height="11" rx="5.5" fill="url(#g)" opacity=".9"/>
+<rect x="32" y="190" width="70" height="6" rx="3" fill="{p['muted']}" opacity=".45"/>
+<rect x="130" y="190" width="90" height="6" rx="3" fill="{p['muted']}" opacity=".45"/>
+<rect x="250" y="190" width="60" height="6" rx="3" fill="{p['muted']}" opacity=".45"/>
+<rect x="32" y="204" width="90" height="6" rx="3" fill="{p['muted']}" opacity=".3"/>
+<rect x="130" y="204" width="60" height="6" rx="3" fill="{p['muted']}" opacity=".3"/>
+<rect x="250" y="204" width="76" height="6" rx="3" fill="{p['muted']}" opacity=".3"/>
+</svg>"""
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
 # ===========================================================
 # Styling
 # ===========================================================
@@ -49,28 +120,26 @@ STYLE = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
-:root{
-    --bg:#0B1020;
-    --surface:#111729;
-    --surface-2:#161D33;
-    --border:#252E48;
-    --text:#E6E9F2;
-    --muted:#8A94B2;
-    --accent:#818CF8;
-    --accent-2:#22D3EE;
-    --ok:#34D399;
-    --warn:#FBBF24;
-    --err:#F87171;
-}
+:root{ __VARS__ }
 
 html, body, [class*="css"], .stApp{
     font-family:'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
-.stApp{ background: var(--bg); }
+.stApp{ background: var(--bg); color: var(--text); }
 
 /* hide default chrome */
 #MainMenu, footer{ visibility:hidden; }
 header[data-testid="stHeader"]{ background:transparent; }
+[data-testid="stBottom"] > div{ background: var(--bg); }
+
+/* native text follows the theme */
+[data-testid="stMarkdownContainer"] p,
+[data-testid="stMarkdownContainer"] li,
+[data-testid="stWidgetLabel"] p,
+[data-testid="stMetricValue"],
+[data-testid="stExpander"] summary p,
+.stTabs [data-baseweb="tab"] p{ color: var(--text); }
+[data-testid="stCaptionContainer"], [data-testid="stMetricLabel"] p{ color: var(--muted); }
 
 .block-container{
     max-width:1120px;
@@ -85,15 +154,12 @@ section[data-testid="stSidebar"]{
 }
 section[data-testid="stSidebar"] .block-container{ padding-top:1.5rem; }
 
-.brand{
-    display:flex; align-items:center; gap:.7rem;
-    margin-bottom:1.2rem;
-}
+.brand{ display:flex; align-items:center; gap:.7rem; margin-bottom:1.2rem; }
 .brand-mark{
     width:38px; height:38px; border-radius:11px;
     background:linear-gradient(135deg,var(--accent),var(--accent-2));
     display:flex; align-items:center; justify-content:center;
-    font-weight:700; color:#0B1020; font-size:.95rem;
+    font-weight:700; color:var(--on-accent); font-size:.95rem;
 }
 .brand-name{ font-weight:600; font-size:1rem; color:var(--text); line-height:1.15; }
 .brand-sub{ font-size:.72rem; color:var(--muted); }
@@ -105,52 +171,58 @@ section[data-testid="stSidebar"] .block-container{ padding-top:1.5rem; }
 
 /* ---------- Hero ---------- */
 .hero{
-    position:relative;
+    display:flex; align-items:center; justify-content:space-between; gap:2rem;
     padding:2rem 2.2rem;
     border-radius:20px;
     border:1px solid var(--border);
+    box-shadow: var(--shadow);
     background:
-        radial-gradient(900px 260px at 0% 0%, rgba(129,140,248,.18), transparent 60%),
-        radial-gradient(700px 240px at 100% 100%, rgba(34,211,238,.10), transparent 60%),
+        radial-gradient(900px 260px at 0% 0%, var(--glow-1), transparent 60%),
+        radial-gradient(700px 240px at 100% 100%, var(--glow-2), transparent 60%),
         var(--surface);
     margin-bottom:1.1rem;
 }
+.hero-text{ flex:1; min-width:0; }
+.hero-art{ flex:0 0 300px; }
+.hero-art img{ width:100%; display:block; border-radius:20px; box-shadow: var(--shadow); }
+@media (max-width: 860px){ .hero-art{ display:none; } }
+
 .eyebrow{
     font-size:.72rem; letter-spacing:.16em; text-transform:uppercase;
     color:var(--accent); font-weight:600; margin-bottom:.55rem;
 }
 .hero h1{
     margin:0; padding:0; font-size:2.1rem; font-weight:700; letter-spacing:-.02em;
-    background:linear-gradient(90deg,#FFFFFF,#B7BEFF);
+    background:linear-gradient(90deg,var(--h1-from),var(--h1-to));
     -webkit-background-clip:text; background-clip:text; color:transparent;
 }
-.hero p{ color:var(--muted); margin:.5rem 0 1rem 0; font-size:1rem; max-width:680px; }
+.hero p.tagline{ color:var(--muted); margin:.5rem 0 1rem 0; font-size:1rem; max-width:560px; }
 
 .pill{
     display:inline-block; padding:.22rem .7rem; margin:0 .4rem .3rem 0;
     border-radius:999px; font-size:.74rem; font-weight:500;
-    color:var(--text); background:rgba(129,140,248,.12);
-    border:1px solid rgba(129,140,248,.30);
+    color:var(--text); background:var(--pill-bg);
+    border:1px solid var(--pill-border);
 }
 
 /* ---------- Status cards ---------- */
 .stat{
     border:1px solid var(--border); border-radius:14px;
-    background:var(--surface); padding:.8rem 1rem;
+    background:var(--surface); padding:.8rem 1rem; box-shadow: var(--shadow);
 }
 .stat-label{ font-size:.68rem; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
 .stat-value{ font-size:.95rem; font-weight:600; color:var(--text); margin-top:.15rem; word-break:break-word; }
 .dot{ display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:.45rem; }
-.dot.ok{ background:var(--ok); box-shadow:0 0 8px rgba(52,211,153,.6); }
-.dot.warn{ background:var(--warn); box-shadow:0 0 8px rgba(251,191,36,.5); }
+.dot.ok{ background:var(--ok); box-shadow:0 0 8px var(--ok); }
+.dot.warn{ background:var(--warn); box-shadow:0 0 8px var(--warn); }
 
 /* ---------- Tabs ---------- */
 .stTabs [data-baseweb="tab-list"]{ gap:.4rem; border-bottom:1px solid var(--border); }
 .stTabs [data-baseweb="tab"]{
-    height:42px; padding:0 1rem; background:transparent;
-    color:var(--muted); font-weight:500;
+    height:42px; padding:0 1rem; background:transparent; font-weight:500;
 }
-.stTabs [aria-selected="true"]{ color:var(--text) !important; }
+.stTabs [data-baseweb="tab"] p{ color:var(--muted); }
+.stTabs [aria-selected="true"] p{ color:var(--text) !important; }
 .stTabs [data-baseweb="tab-highlight"]{ background:var(--accent); height:2px; }
 
 /* ---------- Section titles ---------- */
@@ -160,15 +232,14 @@ section[data-testid="stSidebar"] .block-container{ padding-top:1.5rem; }
 /* ---------- Metrics ---------- */
 div[data-testid="stMetric"]{
     border:1px solid var(--border); background:var(--surface);
-    padding:.9rem 1.1rem; border-radius:14px;
+    padding:.9rem 1.1rem; border-radius:14px; box-shadow: var(--shadow);
 }
-div[data-testid="stMetricLabel"]{ color:var(--muted); }
 
 /* ---------- Column chips ---------- */
 .chip{
     display:inline-block; margin:0 .4rem .45rem 0; padding:.25rem .65rem;
     border-radius:8px; background:var(--surface-2); border:1px solid var(--border);
-    font-family:'JetBrains Mono', monospace; font-size:.78rem; color:#C7CCE6;
+    font-family:'JetBrains Mono', monospace; font-size:.78rem; color:var(--chip-text);
 }
 
 /* ---------- Buttons ---------- */
@@ -177,33 +248,39 @@ div[data-testid="stMetricLabel"]{ color:var(--muted); }
     background:var(--surface); color:var(--text);
     min-height:44px; font-weight:500; transition:all .15s ease;
 }
+.stButton > button p, .stDownloadButton > button p{ color:inherit; }
 .stButton > button:hover, .stDownloadButton > button:hover{
-    border-color:var(--accent); color:#FFFFFF;
-    background:rgba(129,140,248,.10);
+    border-color:var(--accent); color:var(--accent);
+    background:var(--hover);
 }
 .suggest .stButton > button{
     text-align:left; justify-content:flex-start; width:100%;
-    font-weight:400; color:#C7CCE6;
+    font-weight:400; color:var(--chip-text);
 }
 
 /* ---------- Chat ---------- */
 div[data-testid="stChatMessage"]{
     background:var(--surface); border:1px solid var(--border);
     border-radius:16px; padding:1rem 1.2rem; margin-bottom:.9rem;
+    box-shadow: var(--shadow);
 }
-div[data-testid="stChatInput"]{
-    border-radius:14px; border:1px solid var(--border);
-}
+div[data-testid="stChatInput"]{ border-radius:14px; border:1px solid var(--border); }
+div[data-testid="stChatInput"] textarea{ color:var(--text); }
 
 /* ---------- Code / dataframes / inputs ---------- */
 .stCodeBlock, pre{ border-radius:12px !important; }
+div[data-testid="stCode"] pre, .stCodeBlock pre{ background:var(--surface-2) !important; }
 div[data-testid="stDataFrame"]{
     border:1px solid var(--border); border-radius:12px; overflow:hidden;
 }
 div[data-baseweb="select"] > div, .stTextInput input{
     border-radius:10px !important; background:var(--surface-2) !important;
-    border-color:var(--border) !important;
+    border-color:var(--border) !important; color:var(--text) !important;
 }
+[data-testid="stFileUploaderDropzone"]{
+    background:var(--surface-2); border:1px dashed var(--border); border-radius:12px;
+}
+[data-testid="stFileUploaderDropzone"] *{ color:var(--muted); }
 div[data-testid="stExpander"]{
     border:1px solid var(--border); border-radius:12px; background:var(--surface);
 }
@@ -213,10 +290,80 @@ hr{ border-color:var(--border); }
     text-align:center; color:var(--muted); font-size:.78rem;
     margin-top:2.5rem; padding-top:1rem; border-top:1px solid var(--border);
 }
+
+/* ---------- Native widgets follow the chosen theme ---------- */
+.stTextInput [data-baseweb="input"], .stTextInput [data-baseweb="base-input"],
+.stSelectbox [data-baseweb="select"] > div{
+    background:var(--surface-2) !important; border:1px solid var(--border) !important;
+    border-radius:10px !important;
+}
+.stTextInput input, .stSelectbox [data-baseweb="select"] *{
+    color:var(--text) !important; -webkit-text-fill-color:var(--text) !important;
+    background:transparent !important;
+}
+.stTextInput input::placeholder{ color:var(--muted) !important; -webkit-text-fill-color:var(--muted) !important; opacity:.8; }
+.stTextInput button, .stSelectbox svg{ color:var(--muted) !important; fill:var(--muted) !important; background:transparent !important; }
+div[data-baseweb="popover"] > div, div[data-baseweb="popover"] ul,
+div[data-baseweb="menu"]{ background:var(--surface) !important; color:var(--text) !important; border:1px solid var(--border); border-radius:12px; }
+div[data-baseweb="popover"] li{ color:var(--text) !important; background:transparent !important; }
+div[data-baseweb="popover"] li:hover, div[data-baseweb="popover"] li[aria-selected="true"]{ background:var(--hover) !important; }
+
+[data-testid="stFileUploaderDropzone"] button{
+    background:var(--surface) !important; color:var(--text) !important;
+    border:1px solid var(--border) !important; border-radius:10px !important;
+}
+[data-testid="stFileUploaderDropzone"] small{ color:var(--muted) !important; }
+
+div[data-testid="stChatInput"], div[data-testid="stChatInput"] > div{
+    background:var(--surface) !important; border-color:var(--border) !important;
+}
+div[data-testid="stChatInput"] textarea{
+    background:transparent !important; color:var(--text) !important;
+    -webkit-text-fill-color:var(--text) !important;
+}
+div[data-testid="stChatInput"] textarea::placeholder{ color:var(--muted) !important; -webkit-text-fill-color:var(--muted) !important; }
+div[data-testid="stChatInput"] button{ background:var(--surface-2) !important; color:var(--accent) !important; }
+
+div[data-testid="stExpander"] details, div[data-testid="stExpander"] summary{
+    background:var(--surface) !important; color:var(--text) !important; border-radius:12px;
+}
+div[data-testid="stExpander"] summary:hover{ background:var(--hover) !important; }
+div[data-testid="stStatus"], div[data-testid="stStatusWidget"]{ background:var(--surface) !important; border-color:var(--border) !important; color:var(--text); }
+[data-testid="stToggle"] p{ color:var(--text); }
+div[data-testid="stAlert"] p{ color:var(--text); }
+
+/* test-id based selectors (newer Streamlit builds) */
+[data-testid="stTextInputRootElement"], [data-testid="stSelectbox"] [data-baseweb="select"] > div{
+    background:var(--surface-2) !important; border:1px solid var(--border) !important; border-radius:10px !important;
+}
+[data-testid="stTextInputRootElement"] input, [data-testid="stSelectbox"] [data-baseweb="select"] *{
+    color:var(--text) !important; -webkit-text-fill-color:var(--text) !important; background:transparent !important;
+}
+[data-testid="stTextInputRootElement"] button, [data-testid="stSelectbox"] svg{
+    color:var(--muted) !important; fill:var(--muted) !important; background:transparent !important;
+}
+
+[data-testid="stSelectbox"] div:has(> input){
+    background:var(--surface-2) !important; border:1px solid var(--border) !important; border-radius:10px !important;
+}
+[data-testid="stSelectbox"] input{ color:var(--text) !important; -webkit-text-fill-color:var(--text) !important; background:transparent !important; }
+[role="listbox"], [data-testid="stSelectboxVirtualDropdown"], ul[role="listbox"]{
+    background:var(--surface) !important; color:var(--text) !important; border:1px solid var(--border) !important; border-radius:12px !important;
+}
+[role="option"]{ background:transparent !important; color:var(--text) !important; }
+[role="option"]:hover, [role="option"][aria-selected="true"]{ background:var(--hover) !important; }
+
+__DF__
 </style>
 """
 
+STYLE = STYLE.replace("__DF__", (
+    'div[data-testid="stDataFrame"]{ filter:invert(.93) hue-rotate(180deg); }'
+    if theme == "dark" else ""
+))
+STYLE = STYLE.replace("__VARS__", " ".join(f"--{k}:{v};" for k, v in P.items()))
 st.markdown(STYLE, unsafe_allow_html=True)
+
 
 # ===========================================================
 # Session state
@@ -374,6 +521,10 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
+    # ---- Appearance ----
+    st.markdown('<div class="side-label">Appearance</div>', unsafe_allow_html=True)
+    st.toggle("Dark mode", value=True, key="dark_mode")
+
     # ---- Connection ----
     st.markdown('<div class="side-label">Connection</div>', unsafe_allow_html=True)
     api_key = st.text_input(
@@ -459,17 +610,20 @@ except Exception as e:
 # ===========================================================
 
 st.markdown(
-    f"""
-    <div class="hero">
-        <div class="eyebrow">AI · Natural language to SQL</div>
-        <h1>{esc(APP_NAME)}</h1>
-        <p>{esc(APP_DESCRIPTION)}</p>
-        <span class="pill">Google Gemini</span>
-        <span class="pill">LangChain</span>
-        <span class="pill">SQLite</span>
-        <span class="pill">Streamlit</span>
-    </div>
-    """,
+    "".join([
+        '<div class="hero">',
+        '<div class="hero-text">',
+        '<div class="eyebrow">AI · Natural language to SQL</div>',
+        f"<h1>{esc(APP_NAME)}</h1>",
+        f'<p class="tagline">{esc(APP_DESCRIPTION)}</p>',
+        '<span class="pill">Google Gemini</span>',
+        '<span class="pill">LangChain</span>',
+        '<span class="pill">SQLite</span>',
+        '<span class="pill">Streamlit</span>',
+        "</div>",
+        f'<div class="hero-art"><img src="{hero_art(P)}" alt="Question to SQL to results"/></div>',
+        "</div>",
+    ]),
     unsafe_allow_html=True,
 )
 
